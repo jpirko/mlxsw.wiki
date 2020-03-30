@@ -5,6 +5,7 @@
     1. [Drop Action Example Usage](#drop-action-example-usage)
     1. [Pass Action Example Usage](#pass-action-example-usage)
     1. [Trap Action Example Usage](#trap-action-example-usage)
+    1. [Action HW Stats Types](#action-hw-stats-types)
     1. [Multi-table/Multi-chain Support](#multi-tablemulti-chain-support)
     1. [Chain Templates Support](#chain-templates-support)
     1. [Mirred Action Example Usage](#mirred-action-example-usage)
@@ -139,6 +140,50 @@ the kernel which may then perform further analysis on them. They appear
 as if they come from device `enp3s0np1`.
 
 **Note:** The trapped packet is removed from the hardware forwarding path.
+
+#### Action HW Stats Types
+
+When offloading a TC filter (rule), the driver allocates a counter that
+counts the number of packets and bytes that hit the filter. The value of
+the counter is then displayed when dumping the statistics of all the
+actions attached to the filter. Therefore, if more actions are attached
+on the same rule, they will have identical byte and packet counts.
+
+The number of counters is limited and potentially lower than the number
+of possible TC filters that can be programmed to the device. It is
+possible to disable the allocation of the hardware counters using
+`hw_stats` action command line option during filter addition:
+
+```
+$ tc filter add dev enp3s0np1 parent ffff: protocol ipv6 pref 2 flower skip_sw src_ip fe01::1 action drop hw_stats disabled
+```
+
+The `hw_stats` configuration is then shown in the output
+of "filter show" command:
+
+```
+$ tc -s filter show dev enp3s0np1 parent ffff:
+filter protocol ipv6 pref 2 flower chain 0
+filter protocol ipv6 pref 2 flower chain 0 handle 0x1
+  eth_type ipv6
+  src_ip fe01::1
+  skip_sw
+  in_hw in_hw_count 2
+        action order 1: gact action drop
+         random type none pass val 0
+         index 1 ref 1 bind 1 installed 7 sec used 2 sec
+        Action statistics:
+        Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0)
+        backlog 0b 0p requeues 0
+        hw_stats disabled
+```
+
+**Note:** Even if a counter was not allocated (`hw_stats disabled`) and
+bytes and packets are not accounted for (zeroes), the duration since
+the action was used for the last time (2 secs in the example) is still valid.
+
+**Note:** The current occupancy of counters in HW can be queried
+using "devlink-resource".
 
 #### Multi-table/Multi-chain Support
 
